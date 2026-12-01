@@ -1,0 +1,22 @@
+docs/HANDOFF.md
+  s_9d8c5e1c393905::t_bdb942eea0f097 60-61,78,80-85,108-109
+  s_9d8c5e1c393905::t_642699b444af2b 1-59,62-77,79,86-107,110-129
+README.md
+  s_9d8c5e1c393905::t_bdb942eea0f097 67-68,90-92,128-129,142
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.5.2",
+  "base_commit_sha": "45c75970188bbaf71349024ffe8f1930171c159d",
+  "prompts": {},
+  "sessions": {
+    "s_9d8c5e1c393905": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "a71a2404-5aaf-4326-9f39-7b345e5b0f1f",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "Brandon Guerrero <brandon@orchidautomation.com>"
+    }
+  }
+}
