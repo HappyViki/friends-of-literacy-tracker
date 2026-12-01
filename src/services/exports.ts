@@ -2,6 +2,7 @@
 // intake (guardians.contact_consent) are included: emailing or texting anyone else isn't allowed.
 import { z } from "zod";
 import { pool } from "../api/db.ts";
+import { ORG_TIMEZONE } from "./orgTime.ts";
 import { parse } from "../api/errors.ts";
 
 const exportInput = z.object({
@@ -57,7 +58,7 @@ export async function contactsCsv(query: Record<string, string | undefined>) {
     `select g.email, g.first_name, g.last_name, g.phone, h.zip_code,
             lang.name as language, c.number as card, l.code as location_code, l.name as location_name,
             (select count(*)::int from children ch where ch.household_id = h.id) as children,
-            (select to_char(max(d.distributed_at), 'YYYY-MM-DD') from distributions d where d.household_id = h.id) as last_visit
+            (select to_char(max(d.distributed_at) at time zone $5, 'YYYY-MM-DD') from distributions d where d.household_id = h.id) as last_visit
      from guardians g
      join households h on h.id = g.household_id
      join locations l on l.id = h.home_location_id
@@ -68,9 +69,10 @@ export async function contactsCsv(query: Record<string, string | undefined>) {
        and ($1 <> 'phone' or g.phone is not null)
        and ($2::int is null or h.home_location_id = $2)
        and ($3::text is null or g.preferred_language_code = $3)
-       and ($4::date is null or exists (select 1 from distributions d where d.household_id = h.id and d.distributed_at >= $4::date))
+       and ($4::date is null or exists (select 1 from distributions d where d.household_id = h.id and d.distributed_at >= ($4::date::timestamp at time zone $5)))
      order by l.code, g.last_name nulls last, g.first_name`,
-    [f.channel, f.locationId ?? null, f.language ?? null, f.visitedSince ?? null],
+    // Dates are the organization's (ORG_TIMEZONE), like the reports.
+    [f.channel, f.locationId ?? null, f.language ?? null, f.visitedSince ?? null, ORG_TIMEZONE],
   );
   const lines = [COLUMNS.map(cell).join(",")];
   for (const r of rows) {

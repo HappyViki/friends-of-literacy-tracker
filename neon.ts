@@ -18,8 +18,9 @@ export default defineConfig({
         // Optional: comma-separated AI Gateway model IDs for the book categorizer
         // (default "gpt-6-luna,claude-haiku-5-5,gpt-5-nano").
         GATEWAY_MODELS: { value: process.env.GATEWAY_MODELS, required: false },
-        // Time zone for dates in the data export (an evening visit stays on its own day).
-        ORG_TIMEZONE: { value: process.env.ORG_TIMEZONE ?? "America/Los_Angeles", required: false },
+        // Time zone for days and months in reports and the data export (an evening visit stays on its own
+        // day). Friends of Literacy is in Knoxville, TN.
+        ORG_TIMEZONE: { value: process.env.ORG_TIMEZONE ?? "America/New_York", required: false },
         // Ask the returning-visitors survey again once a family's last survey is this many days old.
         RETURNING_SURVEY_EVERY_DAYS: { value: process.env.RETURNING_SURVEY_EVERY_DAYS ?? "90", required: false },
         // Optional: Google Books key; without one Google rate-limits and Open Library answers.

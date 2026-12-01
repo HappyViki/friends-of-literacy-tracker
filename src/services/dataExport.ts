@@ -6,6 +6,7 @@ import { z } from "zod";
 import { pool } from "../api/db.ts";
 import { parse } from "../api/errors.ts";
 import { ANSWER_NUMBER } from "./reports.ts";
+import { ORG_TIMEZONE, inLocalRange, localDay, localMonth } from "./orgTime.ts";
 
 const exportInput = z.object({
   from: z.iso.date().optional(),
@@ -13,8 +14,6 @@ const exportInput = z.object({
   locationId: z.coerce.number().int().positive().optional(),
 });
 
-// Dates are reported in the organization's time zone, so an evening visit isn't filed under the next day.
-const TZ = process.env.ORG_TIMEZONE || "America/Los_Angeles";
 
 type Params = { from: string | null; to: string | null; loc: number | null; tz: string };
 
@@ -28,10 +27,10 @@ async function q<T extends Record<string, unknown>>(text: string, p: Params): Pr
   return (await pool.query<T>(sql, names.map((n) => p[n]))).rows;
 }
 
+// Dates are the organization's (ORG_TIMEZONE, see orgTime.ts), so an evening visit isn't filed under the next day.
 // Local calendar day of a timestamptz, as text.
-const day = (col: string) => `to_char((${col} at time zone :tz)::date, 'YYYY-MM-DD')`;
-const inRange = (col: string) =>
-  `(:from::date is null or (${col} at time zone :tz)::date >= :from::date) and (:to::date is null or (${col} at time zone :tz)::date <= :to::date)`;
+const day = (col: string) => `to_char(${localDay(col)}, 'YYYY-MM-DD')`;
+const inRange = inLocalRange;
 const ageAt = (at: string) =>
   `case when c.birth_year is null then null else greatest(0, extract(year from (${at} at time zone :tz))::int - c.birth_year
      - case when extract(month from (${at} at time zone :tz))::int < coalesce(c.birth_month, 7) then 1 else 0 end) end`;
@@ -53,13 +52,13 @@ const C = (header: string, key: string, note: string, type: ColType = "text", wi
 
 export async function workbook(query: Record<string, string | undefined>) {
   const f = parse(exportInput, query);
-  const p: Params = { from: f.from ?? null, to: f.to ?? null, loc: f.locationId ?? null, tz: TZ };
+  const p: Params = { from: f.from ?? null, to: f.to ?? null, loc: f.locationId ?? null, tz: ORG_TIMEZONE };
   const locFilter = (col: string) => `(:loc::int is null or ${col} = :loc)`;
 
   const [booksGiven, visits, families, adults, kids, answers, received, stock, [locationRow]] = await Promise.all([
     q(
       `with ${FAMILY}
-       select ${day("d.distributed_at")} as date, to_char(d.distributed_at at time zone :tz, 'YYYY-MM') as month,
+       select ${day("d.distributed_at")} as date, ${localMonth("d.distributed_at")} as month,
               extract(year from d.distributed_at at time zone :tz)::int as year,
               l.code as location, l.name as location_name, l.type as location_type,
               f.card, f.zip_code, f.languages as home_languages,
@@ -80,7 +79,7 @@ export async function workbook(query: Record<string, string | undefined>) {
     q(
       `with ${FAMILY},
        numbered as (select d.*, row_number() over (partition by d.household_id order by d.distributed_at) as n from distributions d)
-       select d.id as visit_id, ${day("d.distributed_at")} as date, to_char(d.distributed_at at time zone :tz, 'YYYY-MM') as month,
+       select d.id as visit_id, ${day("d.distributed_at")} as date, ${localMonth("d.distributed_at")} as month,
               l.code as location, l.name as location_name, f.card, f.zip_code, f.languages as home_languages,
               (d.n = 1) as first_visit, d.n as visit_number,
               (select coalesce(sum(quantity), 0)::int from distribution_items i where i.distribution_id = d.id) as books,
@@ -153,7 +152,7 @@ export async function workbook(query: Record<string, string | undefined>) {
       p,
     ),
     q(
-      `select ${day("m.created_at")} as date, to_char(m.created_at at time zone :tz, 'YYYY-MM') as month, l.code as location,
+      `select ${day("m.created_at")} as date, ${localMonth("m.created_at")} as month, l.code as location,
               m.reason, m.condition, m.quantity, m.donor, b.isbn, b.title, b.category as genre, b.reading_level, b.language as book_language
        from stock_movements m join locations l on l.id = m.location_id join books b on b.isbn = m.isbn
        where m.reason in ('donation', 'purchase') and ${inRange("m.created_at")} and ${locFilter("m.location_id")}
@@ -300,7 +299,7 @@ export async function workbook(query: Record<string, string | undefined>) {
   const readme = wb.addWorksheet("Read me");
   readme.columns = [{ width: 24 }, { width: 28 }, { width: 90 }];
   const filters = [
-    `Dates: ${f.from ?? "the beginning"} to ${f.to ?? "today"} (${TZ})`,
+    `Dates: ${f.from ?? "the beginning"} to ${f.to ?? "today"} (${ORG_TIMEZONE})`,
     `Location: ${locationRow?.name ?? "all locations"}`,
   ];
   const lines: (string | [string, string, string])[] = [

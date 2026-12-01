@@ -1,8 +1,10 @@
 // Program reports. All filters are optional: from/to (dates, inclusive) and a location.
+// Days and months are the organization's (ORG_TIMEZONE), the same as the Excel export.
 import { z } from "zod";
 import { pool } from "../api/db.ts";
 import { parse } from "../api/errors.ts";
 import { RETURNING_EVERY_DAYS } from "./surveyDue.ts";
+import { ORG_TIMEZONE, beforeEndOf, inLocalRange, localMonth, localWallClock } from "./orgTime.ts";
 
 const filterInput = z.object({
   from: z.iso.date().optional(),
@@ -10,12 +12,12 @@ const filterInput = z.object({
   locationId: z.coerce.number().int().positive().optional(),
 });
 
-type Filters = { from: string | null; to: string | null; loc: number | null; survey?: string | null; days?: number };
+type Filters = { from: string | null; to: string | null; loc: number | null; tz: string; survey?: string | null; days?: number };
 
-/** Run SQL written with :from, :to, :loc and :survey placeholders, passing only the ones it uses. */
+/** Run SQL written with :from, :to, :loc, :tz, :survey and :days placeholders, passing only the ones it uses. */
 async function q<T extends Record<string, unknown>>(text: string, f: Filters) {
   const names: (keyof Filters)[] = [];
-  const sql = text.replace(/:(from|to|loc|survey|days)\b/g, (_, name: keyof Filters) => {
+  const sql = text.replace(/:(from|to|loc|tz|survey|days)\b/g, (_, name: keyof Filters) => {
     if (!names.includes(name)) names.push(name);
     return "$" + (names.indexOf(name) + 1);
   });
@@ -32,13 +34,13 @@ export const ANSWER_NUMBER = (a = "a") => `coalesce(${a}.value_number, substring
  * A benchmark question (same key in every survey that asks it): its average in the range, and for
  * families with two or more answers, their first answer vs. their latest (up to the range's end).
  */
-async function benchmark(key: string, p: Filters, inRange: (col: string) => string) {
+async function benchmark(key: string, p: Filters) {
   const filters = { ...p, survey: key };
   const [[current], [change]] = await Promise.all([
     q<{ average: number | null; responses: number }>(
       `select round(avg(${ANSWER_NUMBER()}), 2)::float as average, count(${ANSWER_NUMBER()})::int as responses
        from survey_answers a join survey_questions sq on sq.id = a.question_id join survey_responses r on r.id = a.response_id
-       where sq.key = :survey and ${inRange("r.submitted_at")} and (:loc::int is null or r.location_id = :loc)`,
+       where sq.key = :survey and ${inLocalRange("r.submitted_at")} and (:loc::int is null or r.location_id = :loc)`,
       filters,
     ),
     q<{ families: number; first_average: number | null; latest_average: number | null }>(
@@ -49,7 +51,7 @@ async function benchmark(key: string, p: Filters, inRange: (col: string) => stri
                 count(*) over (partition by r.household_id) as n
          from survey_answers a join survey_questions sq on sq.id = a.question_id join survey_responses r on r.id = a.response_id
          where sq.key = :survey and ${ANSWER_NUMBER()} is not null and (:loc::int is null or r.location_id = :loc)
-           and (:to::date is null or r.submitted_at < :to::date + 1))
+           and ${beforeEndOf("r.submitted_at")})
        select count(distinct household_id)::int as families,
               round(avg(value) filter (where first_rank = 1), 2)::float as first_average,
               round(avg(value) filter (where last_rank = 1), 2)::float as latest_average
@@ -62,10 +64,10 @@ async function benchmark(key: string, p: Filters, inRange: (col: string) => stri
 
 export async function summary(query: Record<string, string | undefined>) {
   const f = parse(filterInput, query);
-  const p: Filters = { from: f.from ?? null, to: f.to ?? null, loc: f.locationId ?? null };
-  const inRange = (col: string) =>
-    `(:from::date is null or ${col} >= :from::date) and (:to::date is null or ${col} < :to::date + 1)`;
-  const dist = `${inRange("d.distributed_at")} and (:loc::int is null or d.location_id = :loc)`;
+  const p: Filters = { from: f.from ?? null, to: f.to ?? null, loc: f.locationId ?? null, tz: ORG_TIMEZONE };
+  const dist = `${inLocalRange("d.distributed_at")} and (:loc::int is null or d.location_id = :loc)`;
+  // Age on the local date of the visit (child_age_bracket reads its date in UTC).
+  const ageBracket = `child_age_bracket(c.birth_year, c.birth_month, ${localWallClock("d.distributed_at")})`;
 
   const [
     families,
@@ -86,11 +88,11 @@ export async function summary(query: Record<string, string | undefined>) {
       // so a family that came back within the range counts as well as one first seen before it.
       `with served as (select distinct d.household_id from distributions d where ${dist}),
             visits as (select household_id, count(*) as n from distributions d
-                       where :to::date is null or d.distributed_at < :to::date + 1 group by household_id)
+                       where ${beforeEndOf("d.distributed_at")} group by household_id)
        select (select count(*) from served)::int as served,
               (select count(*) from served s join visits v using (household_id) where v.n >= 2)::int as returning,
               (select count(*) from households h
-                 where ${inRange("h.created_at")} and (:loc::int is null or h.home_location_id = :loc))::int as signed_up`,
+                 where ${inLocalRange("h.created_at")} and (:loc::int is null or h.home_location_id = :loc))::int as signed_up`,
       p,
     ),
     q(
@@ -117,7 +119,7 @@ export async function summary(query: Record<string, string | undefined>) {
       p,
     ),
     q(
-      `select to_char(date_trunc('month', d.distributed_at), 'YYYY-MM') as month, sum(i.quantity)::int as books,
+      `select ${localMonth("d.distributed_at")} as month, sum(i.quantity)::int as books,
               count(distinct d.household_id)::int as families
        from distributions d join distribution_items i on i.distribution_id = d.id
        where ${dist} group by 1 order by 1`,
@@ -125,13 +127,13 @@ export async function summary(query: Record<string, string | undefined>) {
     ),
     // Age at the time the book was given, for books given to a specific child.
     q(
-      `select child_age_bracket(c.birth_year, c.birth_month, d.distributed_at) as age_bracket, sum(i.quantity)::int as books
+      `select ${ageBracket} as age_bracket, sum(i.quantity)::int as books
        from distributions d join distribution_items i on i.distribution_id = d.id join children c on c.id = i.child_id
        where ${dist} group by 1 order by 1`,
       p,
     ),
     q(
-      `select child_age_bracket(c.birth_year, c.birth_month, d.distributed_at) as age_bracket, b.category,
+      `select ${ageBracket} as age_bracket, b.category,
               sum(i.quantity)::int as books
        from distributions d join distribution_items i on i.distribution_id = d.id
        join children c on c.id = i.child_id join books b on b.isbn = i.isbn
@@ -149,7 +151,7 @@ export async function summary(query: Record<string, string | undefined>) {
       `select answer, count(*)::int as families from (
          select distinct on (r.household_id) r.household_id, a.value_text as answer
          from survey_answers a join survey_questions sq on sq.id = a.question_id join survey_responses r on r.id = a.response_id
-         where sq.key = 'books_in_home' and (:loc::int is null or r.location_id = :loc) and (:to::date is null or r.submitted_at < :to::date + 1)
+         where sq.key = 'books_in_home' and (:loc::int is null or r.location_id = :loc) and ${beforeEndOf("r.submitted_at")}
          order by r.household_id, r.submitted_at desc) latest
        group by 1 order by 1`,
       p,
@@ -160,7 +162,7 @@ export async function summary(query: Record<string, string | undefined>) {
        from (
          select distinct on (r.household_id) r.household_id, a.value_bool as answer
          from survey_answers a join survey_questions sq on sq.id = a.question_id join survey_responses r on r.id = a.response_id
-         where sq.key = 'everyone_reads' and (:loc::int is null or r.location_id = :loc) and (:to::date is null or r.submitted_at < :to::date + 1)
+         where sq.key = 'everyone_reads' and (:loc::int is null or r.location_id = :loc) and ${beforeEndOf("r.submitted_at")}
          order by r.household_id, r.submitted_at desc) latest`,
       p,
     ),
@@ -175,9 +177,9 @@ export async function summary(query: Record<string, string | undefined>) {
   ]);
 
   const [readDays, enjoysReading, visitRating] = await Promise.all(
-    ["read_days_per_week", "child_enjoys_reading", "visit_rating"].map((key) => benchmark(key, p, inRange)),
+    ["read_days_per_week", "child_enjoys_reading", "visit_rating"].map((key) => benchmark(key, p)),
   );
-  const surveyRange = `${inRange("r.submitted_at")} and (:loc::int is null or r.location_id = :loc)`;
+  const surveyRange = `${inLocalRange("r.submitted_at")} and (:loc::int is null or r.location_id = :loc)`;
   const [heardAbout, comments] = await Promise.all([
     // How families heard about the program (check all that apply), counted per family answer.
     q<{ choice: string; label: string; families: number }>(
@@ -218,7 +220,7 @@ export async function summary(query: Record<string, string | undefined>) {
       p,
     ),
     q(
-      `select child_age_bracket(c.birth_year, c.birth_month, d.distributed_at) as age_bracket,
+      `select ${ageBracket} as age_bracket,
               coalesce(b.reading_level, 'Unknown') as reading_level, sum(i.quantity)::int as books
        from distributions d join distribution_items i on i.distribution_id = d.id
        join children c on c.id = i.child_id join books b on b.isbn = i.isbn
@@ -270,15 +272,20 @@ const coverageInput = filterInput.extend({
 export async function surveyCoverage(query: Record<string, string | undefined>) {
   const f = parse(coverageInput, query);
   const due = f.survey === "returning";
-  const p: Filters = { from: f.from ?? null, to: f.to ?? null, loc: f.locationId ?? null, survey: f.survey, days: RETURNING_EVERY_DAYS };
-  const inRange = (col: string) =>
-    `(:from::date is null or ${col} >= :from::date) and (:to::date is null or ${col} < :to::date + 1)`;
+  const p: Filters = {
+    from: f.from ?? null,
+    to: f.to ?? null,
+    loc: f.locationId ?? null,
+    tz: ORG_TIMEZONE,
+    survey: f.survey,
+    days: RETURNING_EVERY_DAYS,
+  };
   const visited = `
     visited as (
       select d.household_id, count(*)::int as visits, max(d.distributed_at) as last_visit_at,
              (array_agg(l.code order by d.distributed_at desc))[1] as last_location
       from distributions d join locations l on l.id = d.location_id
-      where ${inRange("d.distributed_at")} and (:loc::int is null or d.location_id = :loc)
+      where ${inLocalRange("d.distributed_at")} and (:loc::int is null or d.location_id = :loc)
         ${due ? "and exists (select 1 from survey_responses r join surveys sv on sv.id = r.survey_id where r.household_id = d.household_id and sv.key = 'intake')" : ""}
       group by d.household_id),
     last_survey as (
@@ -299,7 +306,7 @@ export async function surveyCoverage(query: Record<string, string | undefined>) 
     ),
     q<{ responses: number }>(
       `select count(*)::int as responses from survey_responses r join surveys sv on sv.id = r.survey_id
-       where sv.key = :survey and ${inRange("r.submitted_at")} and (:loc::int is null or r.location_id = :loc)`,
+       where sv.key = :survey and ${inLocalRange("r.submitted_at")} and (:loc::int is null or r.location_id = :loc)`,
       p,
     ),
     q(
