@@ -1,0 +1,42 @@
+src/services/exports.ts
+  s_9d8c5e1c393905::t_dcf3e6ec373dc9 5,61,72,74-75
+test/orgTime.test.ts
+  s_9d8c5e1c393905::t_637723655507b9 4-6,9,15
+  s_9d8c5e1c393905::t_47e889002cd2a3 1-3,7-8,10-14,16-17
+README.md
+  ai_agent 63-64,70
+test/helpers/localDb.ts
+  s_9d8c5e1c393905::t_504df6eb61f7a2 1-34
+docs/user-journeys.md
+  ai_agent 39,55-56
+src/services/orgTime.ts
+  s_9d8c5e1c393905::t_55b7193d0c4feb 1-39
+neon.ts
+  s_9d8c5e1c393905::t_6e500b5e0310fb 21-23
+test/orgTime.db.test.ts
+  s_9d8c5e1c393905::t_637723655507b9 77
+  s_9d8c5e1c393905::t_74ea0f7736690e 1-48,50,52-76,78,80,82-83
+  s_9d8c5e1c393905::t_bc0c500904f6fb 49,51
+  s_9d8c5e1c393905::t_a93a63f86b1c15 79,81
+src/services/reports.ts
+  s_9d8c5e1c393905::t_e1a0e07d5f1d01 2,7,15,17,20,37,43,54,67-70,91,95,122,130,136,154,165,180,182,223,275-282,288,309
+src/services/dataExport.ts
+  s_9d8c5e1c393905::t_55f737fa0e55bd 302
+  s_9d8c5e1c393905::t_6e500b5e0310fb 9,30,32-33,55,61,82,155
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.5.2",
+  "base_commit_sha": "3f08f783fb0efcd6f9e25eba82c375e10cda8b79",
+  "prompts": {},
+  "sessions": {
+    "s_9d8c5e1c393905": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "a71a2404-5aaf-4326-9f39-7b345e5b0f1f",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "Brandon Guerrero <brandon@orchidautomation.com>"
+    }
+  }
+}
