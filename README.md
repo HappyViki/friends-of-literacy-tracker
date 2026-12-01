@@ -64,7 +64,8 @@ http://localhost:5173 against the API deployed to the linked branch (the API all
   including books by reading level, by book language, and reading level by child's age.
 - **Dates**: reports, the Excel workbook and the contacts export count days and months in
   `ORG_TIMEZONE` (default America/New_York, Knoxville's), so an 8 PM visit stays on its own day.
-- **Admin**: locations, staff and surveys.
+- **Admin**: Build your own reports, Missing surveys, Export contacts (Mailchimp CSV, consenting
+  adults only), locations, staff accounts and surveys.
 - **My password** (header): staff change their own password (Neon Auth checks the current one).
 - **Admin → Build your own reports**: one Excel workbook (opens in Excel and Google Sheets) for pivot
   tables: Books given (one row per book, joined with family, child age, genre, reading level and
@@ -85,6 +86,9 @@ Vercel environment variables (Production) to the **production** branch's values 
 | --- | --- |
 | `VITE_API_URL` | The API's address, baked into the site at build time (`https://<production branch id>-api.<NEON_FUNCTION_HOST_SUFFIX>`) |
 | `NEON_AUTH_BASE_URL` | The production Neon Auth URL; the build needs it and `api/neon-auth.js` proxies to it |
+
+`vercel.json` also sets cache headers: `index.html` is never cached (an old copy would point at
+deleted files and load a blank page) and the hashed files in `/assets` are cached for a year.
 
 Then add the site's address as a Neon Auth trusted domain and to the API's `ALLOWED_ORIGINS`
 (`npm run deploy:production`). Preview deployments get new hostnames that aren't trusted, so
@@ -121,6 +125,8 @@ If staff have since used demo families or locations, the reset stops and lists w
 | `api/neon-auth.js`, `vercel.json` | Vercel: the `/neon-auth` proxy Function and its route |
 | `scripts/` | Seed, demo data, staff, end-to-end test |
 | `docs/architecture/` | System overview for stakeholders: `architecture.pdf` to share, `architecture.html` to edit |
+| `docs/HANDOFF.md` | For Friends of Literacy staff and admin: staff accounts, what to do when something breaks, the accounts behind the app and moving them to the organization |
+| `docs/user-journeys.md` | How families and staff move through the app, and what's still open |
 
 ## Commands
 
@@ -133,7 +139,7 @@ If staff have since used demo families or locations, the reset stops and lists w
 | `npm run staff:add -- email [--admin]` | Allow someone to use the app |
 | `npm run deploy` | Deploy the API to the linked branch (dev) |
 | `npm run deploy:production` | Deploy the API to production, with settings from `.env.neon-production` (`neon env pull --branch production --file .env.neon-production`, plus `ALLOWED_ORIGINS`) |
-| `npm test` | Unit tests |
+| `npm test` | Unit tests. Database tests run too when `TEST_DATABASE_URL` points at a **local** Postgres (they create and drop `fol_test_*` databases; anything but localhost is refused), e.g. `TEST_DATABASE_URL=postgres://postgres@localhost:5432/postgres npm test` |
 | `npm run test:e2e` | End-to-end test against the deployed API (refuses to run on production) |
 | `npm run test:smoke` | Production-safe smoke test (needs `neon env pull --branch production --file .env.neon-production`) |
 | `npm run dev` | Staff UI on http://localhost:5173 against the deployed API |
@@ -160,8 +166,11 @@ All routes except `/health` need `Authorization: Bearer <Neon Auth JWT>` from a 
 | `POST /api/inventory/receive` / `transfer` / `adjust` | Change stock |
 | `POST /api/giveaways` | Give books to a family (by `cardNumber` or `householdId`) |
 | `GET /api/surveys`, `POST /api/surveys/:key/responses` | Surveys; admins create them with `POST /api/surveys` |
-| `GET /api/reports/summary?from=&to=&locationId=` | Program report |
-| `GET/POST /api/locations`, `GET /api/languages`, `GET/POST /api/staff` | Reference data and admin |
+| `GET /api/reports/summary?from=&to=&locationId=` | Program report (days in `ORG_TIMEZONE`) |
+| `GET /api/reports/survey-coverage?survey=&from=&to=&locationId=` | Families who still need a survey |
+| `GET /api/exports/workbook`, `GET /api/exports/contacts` | Excel workbook / Mailchimp CSV (admins) |
+| `GET /api/me`, `GET /api/categories` | Signed-in staff member; book classification options |
+| `GET/POST /api/locations`, `PATCH /api/locations/:id`, `GET /api/languages`, `GET/POST /api/staff` | Reference data and admin (writes are admins only) |
 
 Books are categorized by the Neon AI Gateway (`GATEWAY_MODELS`, default `gpt-6-luna`, then
 `claude-haiku-5-5`, `gpt-5-nano`). It needs AI Gateway credits on the Neon org; without them,
