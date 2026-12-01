@@ -1,0 +1,41 @@
+web/src/App.tsx
+  s_9d8c5e1c393905::t_421294be3e937e 16,224-226,264-265
+src/api/index.ts
+  s_9d8c5e1c393905::t_cd2381c40e7940 25,46-47,63-69
+test/families.db.test.ts
+  s_9d8c5e1c393905::t_6cdee630f68947 1-162
+web/src/styles.css
+  s_9d8c5e1c393905::t_a77aca1ee2f751 1281-1303
+  s_9d8c5e1c393905::t_2b3b13d9af5d14 466,1277-1280
+web/src/pages/Account.tsx
+  s_9d8c5e1c393905::t_421294be3e937e 1-91
+web/src/auth.ts
+  s_9d8c5e1c393905::t_421294be3e937e 16-17,26
+web/src/pages/Family.tsx
+  s_9d8c5e1c393905::t_b2d9f929fa09d8 6,8-23,98,102,113-114,117,277-279,282-459,462-463,471-481,493-494,497,500,503-504,507-508,511-512,522-523,541,543
+  s_9d8c5e1c393905::t_afa47900272243 2,280
+web/src/types.ts
+  s_9d8c5e1c393905::t_8872ef0fc16c45 72
+  s_9d8c5e1c393905::t_b2d9f929fa09d8 46-56,65
+src/services/households.ts
+  s_9d8c5e1c393905::t_cd2381c40e7940 427-538
+  s_9d8c5e1c393905::t_8872ef0fc16c45 252
+web/src/ui.tsx
+  s_9d8c5e1c393905::t_f25aedb4a08b2e 92-149
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.5.2",
+  "base_commit_sha": "3580cdefb6cd4f67cc70ee1c15d548abdacaccce",
+  "prompts": {},
+  "sessions": {
+    "s_9d8c5e1c393905": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "a71a2404-5aaf-4326-9f39-7b345e5b0f1f",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "Brandon Guerrero <brandon@orchidautomation.com>"
+    }
+  }
+}
