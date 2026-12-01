@@ -89,6 +89,64 @@ export function Notice({ kind = "info", children }: { kind?: "info" | "warn" | "
   );
 }
 
+/**
+ * A button for something that can't be undone. The first tap asks the question in place (no pop-up,
+ * so it works the same on phones and tablets); only "Yes" does it. Errors show under the question.
+ */
+export function ConfirmAction({
+  label,
+  question,
+  confirmLabel = "Yes, remove",
+  busyLabel = "Removing…",
+  onConfirm,
+}: {
+  label: string;
+  question: ReactNode;
+  confirmLabel?: string;
+  busyLabel?: string;
+  onConfirm: () => Promise<unknown>;
+}) {
+  const [asking, setAsking] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<Error | null>(null);
+  if (!asking)
+    return (
+      <button type="button" className="link danger" onClick={() => (setAsking(true), setError(null))}>
+        {label}
+      </button>
+    );
+  return (
+    <div className="confirm" role="group" aria-label={label}>
+      <p>{question}</p>
+      <ErrorBox error={error} />
+      <div className="actions">
+        <button
+          type="button"
+          className="danger"
+          disabled={busy}
+          onClick={async () => {
+            setBusy(true);
+            setError(null);
+            try {
+              await onConfirm();
+              setAsking(false);
+            } catch (e) {
+              setError(toApiError(e));
+            } finally {
+              setBusy(false);
+            }
+          }}
+        >
+          {busy ? busyLabel : confirmLabel}
+        </button>
+        <button type="button" className="ghost" onClick={() => setAsking(false)} disabled={busy}>
+          Cancel
+        </button>
+      </div>
+    </div>
+  );
+}
+
 // ---------------------------------------------------------------- scanning
 
 type Detector = { detect: (src: CanvasImageSource) => Promise<{ rawValue: string }[]> };

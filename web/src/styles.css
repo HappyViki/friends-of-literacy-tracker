@@ -463,6 +463,7 @@ a:focus-visible {
 .who {
   margin-left: auto;
   display: flex;
+  flex-wrap: wrap;
   gap: 8px;
   align-items: center;
   font-size: 14px;
@@ -1273,6 +1274,33 @@ dd {
 }
 
 /* ---------- responsive: tablets and phones */
+.narrow {
+  max-width: 560px;
+}
+
+/* ---------- edit / remove, and confirming things that can't be undone */
+.person-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 2px 14px;
+  margin-top: 2px;
+}
+.confirm {
+  width: 100%;
+  background: var(--err-soft);
+  border-radius: 12px;
+  padding: 10px 12px;
+  margin-top: 6px;
+}
+.confirm p {
+  margin: 0 0 8px;
+}
+.danger:not(.link) {
+  background: #b42318;
+  color: #fff;
+}
+
 @media (max-width: 860px) {
   .two-col {
     grid-template-columns: 1fr;

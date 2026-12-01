@@ -22,7 +22,7 @@ app.use(
   cors({
     origin: (origin) => (allowedOrigins.includes(origin) ? origin : null),
     allowHeaders: ["Authorization", "Content-Type"],
-    allowMethods: ["GET", "POST", "PATCH", "OPTIONS"],
+    allowMethods: ["GET", "POST", "PATCH", "DELETE", "OPTIONS"],
     exposeHeaders: ["X-Row-Count", "Content-Disposition"],
   }),
 );
@@ -43,8 +43,8 @@ const id = (s: string) => {
   if (!Number.isInteger(n) || n <= 0) throw new HttpError(400, "Bad id");
   return n;
 };
-const uuid = (s: string) => {
-  if (!/^[0-9a-f-]{36}$/i.test(s)) throw new HttpError(404, "Family not found");
+const uuid = (s: string, notFound = "Family not found") => {
+  if (!/^[0-9a-f-]{36}$/i.test(s)) throw new HttpError(404, notFound);
   return s;
 };
 
@@ -60,6 +60,13 @@ api.get("/households/search", async (c) => c.json(await families.search(c.req.qu
 api.get("/households/:id", async (c) => c.json(await families.detail(uuid(c.req.param("id")))));
 api.post("/households/:id/guardians", async (c) => c.json(await families.addGuardian(uuid(c.req.param("id")), await json(c)), 201));
 api.post("/households/:id/children", async (c) => c.json(await families.addChild(uuid(c.req.param("id")), await json(c)), 201));
+// Correct or remove an adult or child (see the rules in households.ts).
+const adult = (c: { req: { param: (k: string) => string } }) => [uuid(c.req.param("id")), uuid(c.req.param("guardianId"), "That adult isn't in this family")] as const;
+const kid = (c: { req: { param: (k: string) => string } }) => [uuid(c.req.param("id")), uuid(c.req.param("childId"), "That child isn't in this family")] as const;
+api.patch("/households/:id/guardians/:guardianId", async (c) => c.json(await families.updateGuardian(...adult(c), await json(c))));
+api.delete("/households/:id/guardians/:guardianId", async (c) => c.json(await families.removeGuardian(...adult(c))));
+api.patch("/households/:id/children/:childId", async (c) => c.json(await families.updateChild(...kid(c), await json(c))));
+api.delete("/households/:id/children/:childId", async (c) => c.json(await families.removeChild(...kid(c))));
 api.post("/households/:id/cards", async (c) => c.json(await families.replaceCard(uuid(c.req.param("id")), await json(c), c.get("staff")), 201));
 api.get("/cards/:number", async (c) => c.json(await families.byCard(c.req.param("number"))));
 

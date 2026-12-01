@@ -13,6 +13,7 @@ import { TakeSurvey } from "./pages/Survey";
 import { BooksPage } from "./pages/Books";
 import { Reports } from "./pages/Reports";
 import { Admin } from "./pages/Admin";
+import { Account } from "./pages/Account";
 
 type Gate =
   | { state: "loading" }
@@ -220,6 +221,9 @@ function Shell({ name, signOut }: { name: string; signOut: () => void }) {
         <div className="who">
           <span className="who-name">{name || me.email}</span>
           {me.role === "admin" && <span className="badge">admin</span>}
+          <a className="link" href="#/account">
+            My password
+          </a>
           <button className="link" onClick={signOut}>
             Sign out
           </button>
@@ -257,6 +261,8 @@ function Routes({ route }: { route: string[] }) {
       return <Reports />;
     case "admin":
       return <Admin />;
+    case "account":
+      return <Account />;
   }
   return (
     <section className="card">

@@ -52,7 +52,9 @@ http://localhost:5173 against the API deployed to the linked branch (the API all
   Lost cards still find the family, with a warning.
 - **New family**: guardians, children (birth year/month or just an age), ZIP and home languages;
   shows the card number and a printable Code 128 card.
-- **Family page**: children with ages, books received, survey answers, add a child, replace a card.
+- **Family page**: adults and children with ages, books received, survey answers, replace a card.
+  Add, correct or remove an adult or child. A family always keeps at least one adult, and a child
+  who has received books can't be removed (past reports count them); correct their details instead.
 - **Give books**: scan ISBNs into a basket, pick new/used and the child; shortages are shown per line.
 - **Surveys**: English/Spanish toggle, starting in the family's preferred language.
 - **Books**: scan a book (reading level, language and genre with their source, stock by location,
@@ -63,6 +65,7 @@ http://localhost:5173 against the API deployed to the linked branch (the API all
 - **Dates**: reports, the Excel workbook and the contacts export count days and months in
   `ORG_TIMEZONE` (default America/New_York, Knoxville's), so an 8 PM visit stays on its own day.
 - **Admin**: locations, staff and surveys.
+- **My password** (header): staff change their own password (Neon Auth checks the current one).
 - **Admin → Build your own reports**: one Excel workbook (opens in Excel and Google Sheets) for pivot
   tables: Books given (one row per book, joined with family, child age, genre, reading level and
   language), Visits, Families (with latest survey answers), Adults, Children, Survey answers (one row
@@ -145,7 +148,10 @@ All routes except `/health` need `Authorization: Bearer <Neon Auth JWT>` from a 
 | `POST /api/households` | Intake a family; returns it with its card. `409` if an email/phone is already registered |
 | `GET /api/households/search?q=` | Card, email, phone or name |
 | `GET /api/households/:id` | Family, cards, children with ages, giveaways, survey answers |
+| `POST /api/households/:id/guardians` | Add an adult (up to 4) |
+| `PATCH` / `DELETE /api/households/:id/guardians/:guardianId` | Correct or remove an adult. `409` for the family's last adult |
 | `POST /api/households/:id/children` | Add a child |
+| `PATCH` / `DELETE /api/households/:id/children/:childId` | Correct or remove a child. `409` if the child has received books |
 | `POST /api/households/:id/cards` | Replace a lost card |
 | `GET /api/cards/:number` | Family by scanned card |
 | `GET /api/books/:isbn` | Scan: catalog details, stock, giveaway history |

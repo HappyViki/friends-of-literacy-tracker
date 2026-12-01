@@ -43,6 +43,17 @@ export type Child = {
   ageBracket: string | null;
 };
 
+export type Guardian = {
+  id: string;
+  firstName: string;
+  lastName: string | null;
+  email: string | null;
+  phone: string | null;
+  ageRange: string | null;
+  preferredLanguage: string | null;
+  contactConsent: boolean;
+};
+
 export type Family = {
   householdId: string;
   zipCode: string;
@@ -51,23 +62,14 @@ export type Family = {
   cardNumber: string | null;
   cards: { number: string; status: string; issuedAt: string; issuedAtLocation: string }[];
   languages: string[];
-  guardians: {
-    id: string;
-    firstName: string;
-    lastName: string | null;
-    email: string | null;
-    phone: string | null;
-    ageRange: string | null;
-    preferredLanguage: string | null;
-    contactConsent: boolean;
-  }[];
+  guardians: Guardian[];
   children: Child[];
   booksReceived: number;
   giveaways: {
     distributionId: number;
     distributedAt: string;
     location: string;
-    books: { isbn: string; title: string; category: string; readingLevel: string | null; language: string | null; condition: "new" | "used"; quantity: number; forChild: string | null }[];
+    books: { isbn: string; title: string; category: string; readingLevel: string | null; language: string | null; condition: "new" | "used"; quantity: number; forChild: string | null; forChildId: string | null }[];
   }[];
   surveyResponses: { responseId: number; survey: string; surveyName: string; submittedAt: string; answers: Record<string, unknown> }[];
   surveyDue: SurveyDue;

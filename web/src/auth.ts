@@ -13,6 +13,8 @@ type ExtraMethods = {
     createUser: (args: { email: string; password: string; name: string; role?: "admin" | "user"; data?: Record<string, unknown> }) => Promise<Result<{ user: { id: string } }>>;
     setUserPassword: (args: { userId: string; newPassword: string }) => Promise<Result<{ status: boolean }>>;
   };
+  // Better Auth core: the signed-in person changes their own password (needs the current one).
+  changePassword: (args: { currentPassword: string; newPassword: string; revokeOtherSessions?: boolean }) => Promise<Result<unknown>>;
   emailOtp: {
     sendVerificationOtp: (args: { email: string; type: "email-verification" }) => Promise<Result<{ success: boolean }>>;
     verifyEmail: (args: { email: string; otp: string }) => Promise<Result<unknown>>;
@@ -21,6 +23,7 @@ type ExtraMethods = {
 const extra = authClient as unknown as ExtraMethods;
 export const emailOtp = extra.emailOtp;
 export const authAdmin = extra.admin;
+export const changePassword = (args: Parameters<ExtraMethods["changePassword"]>[0]) => extra.changePassword(args);
 
 // The SDK answers any URL containing "/token" from its cached session once getSession() has run,
 // so a plain token() returns { session, user } instead of { token } (e.g. on any page reload). X-Force-Fetch makes the SDK skip that cache and call /token.

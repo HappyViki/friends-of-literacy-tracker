@@ -26,6 +26,7 @@ Legend: ✅ in place · 🆕 added for these journeys · ⏳ open (not built)
 | Returning-visitors survey | Family, with staff | Visit rating (1–5), books at home, reading days, enjoys reading (1–10), ideas. | ✅ |
 | Give books | Staff | Same basket; history shows reading level and language per book. | ✅ |
 | Add a second parent who came this time | Staff | "Add an adult" (up to 4). | ✅ |
+| Fix a typo, or remove someone added by mistake | Staff | Edit or Remove on each adult and child. A family keeps at least one adult; a child who has received books stays (reports count them) but can be corrected. | 🆕 |
 
 ## 3. Program coordinator: follow-up and reporting
 
@@ -44,13 +45,14 @@ Legend: ✅ in place · 🆕 added for these journeys · ⏳ open (not built)
 | Need | Status |
 | --- | --- |
 | Add an intern with a password, reset it, remove access when they leave | ✅ |
+| Staff change their own password | 🆕 Header → My password |
 | Staff sign in with Google | ⏸️ Off. Needs the organization's own Google OAuth client; then restore the button in `web/src/pages/Auth.tsx` and enable Google in Neon Auth |
 
 ## Open (⏳), roughly by value
 
 1. **Self-serve survey on a tablet** — hand the tablet to the parent: big buttons, no staff menus, locks back to staff when done. Removes staff transcription and shortens lines at busy events.
 2. **Pop-up events with poor signal** (farmers market) — the app needs a connection; an offline queue for giveaways/surveys would make tent days reliable.
-3. **Edit or remove an adult/child**, and let staff change their own password.
+3. ~~**Edit or remove an adult/child**, and let staff change their own password.~~ Done: family page Edit/Remove (last adult and children with books are kept), header → My password.
 4. **Follow-up workflow for resource requests** — mark a "how else can we help" answer as handled, and by whom.
 5. ~~**Reports page dates in the organization's time zone**~~ Done: reports use `ORG_TIMEZONE` like the export.
 6. **Production rollout** — production Vercel site, `ALLOWED_ORIGINS` and Neon Auth trusted domain for it, custom email sender. (`ORG_TIMEZONE` now defaults to America/New_York.)

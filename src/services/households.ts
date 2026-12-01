@@ -249,7 +249,7 @@ export async function detail(householdId: string) {
   const giveaways = new Map<number, { distributionId: number; distributedAt: Date; location: string; books: unknown[] }>();
   for (const v of visits) {
     const g = giveaways.get(v.distributionId) ?? { distributionId: v.distributionId, distributedAt: v.distributedAt, location: v.location, books: [] };
-    g.books.push({ isbn: v.isbn, title: v.title, category: v.category, readingLevel: v.readingLevel, language: v.language, condition: v.condition, quantity: v.quantity, forChild: v.childId ? kidName.get(v.childId) ?? null : null });
+    g.books.push({ isbn: v.isbn, title: v.title, category: v.category, readingLevel: v.readingLevel, language: v.language, condition: v.condition, quantity: v.quantity, forChild: v.childId ? kidName.get(v.childId) ?? null : null, forChildId: v.childId });
     giveaways.set(v.distributionId, g);
   }
   const surveysOut = new Map<number, { responseId: number; survey: string; surveyName: string; submittedAt: Date; answers: Record<string, unknown> }>();
@@ -422,5 +422,117 @@ export async function addGuardian(householdId: string, body: unknown) {
     if (pgCode(err) === "23503") throw new HttpError(400, "Unknown language code");
     throw err;
   }
+  return detail(householdId);
+}
+
+// ---------------------------------------------------------------- editing and removing people
+
+/** Lock the family and check the adult or child belongs to it; 404 otherwise. */
+async function lockFamily(tx: Tx, householdId: string) {
+  const [h] = await tx.select({ id: households.id }).from(households).where(eq(households.id, householdId)).for("update");
+  if (!h) throw new HttpError(404, "Family not found");
+}
+
+/** Correct an adult's details. Their email and phone must not belong to another adult. */
+export async function updateGuardian(householdId: string, guardianId: string, body: unknown) {
+  const g = parse(guardianInput, body);
+  const contacts = [];
+  if (g.email) contacts.push(eq(guardians.email, g.email));
+  if (g.phone) contacts.push(eq(guardians.phone, g.phone));
+  const clash = await db
+    .select({ householdId: guardians.householdId })
+    .from(guardians)
+    .where(and(or(...contacts), sql`${guardians.id} <> ${guardianId}`));
+  if (clash.length) {
+    const sameFamily = clash.some((c) => c.householdId === householdId);
+    throw new HttpError(
+      409,
+      sameFamily ? "Someone else in this family already uses that email or phone number" : "That email or phone number belongs to another family",
+      { households: await Promise.all([...new Set(clash.map((c) => c.householdId))].map(summary)) },
+    );
+  }
+  try {
+    await db.transaction(async (tx) => {
+      await lockFamily(tx, householdId);
+      const updated = await tx
+        .update(guardians)
+        .set({
+          firstName: g.firstName,
+          lastName: g.lastName,
+          email: g.email,
+          phone: g.phone,
+          ageRange: g.ageRange ?? null,
+          preferredLanguageCode: g.preferredLanguage ?? null,
+          contactConsent: g.contactConsent ?? false,
+        })
+        .where(and(eq(guardians.id, guardianId), eq(guardians.householdId, householdId)))
+        .returning({ id: guardians.id });
+      if (!updated.length) throw new HttpError(404, "That adult isn't in this family");
+      if (g.preferredLanguage) {
+        await tx.insert(householdLanguages).values({ householdId, languageCode: g.preferredLanguage }).onConflictDoNothing();
+      }
+    });
+  } catch (err) {
+    if (pgCode(err) === "23505") throw new HttpError(409, "That email or phone number was just registered to someone else");
+    if (pgCode(err) === "23503") throw new HttpError(400, "Unknown language code");
+    throw err;
+  }
+  return detail(householdId);
+}
+
+/**
+ * Remove an adult from a family. A family always keeps at least one adult: it's how staff find and
+ * contact them. Surveys the adult answered stay with the family.
+ */
+export async function removeGuardian(householdId: string, guardianId: string) {
+  await db.transaction(async (tx) => {
+    await lockFamily(tx, householdId);
+    const adults = await tx.select({ id: guardians.id }).from(guardians).where(eq(guardians.householdId, householdId));
+    if (!adults.some((a) => a.id === guardianId)) throw new HttpError(404, "That adult isn't in this family");
+    if (adults.length === 1) {
+      throw new HttpError(409, "A family needs at least one adult. Add the other adult first, or edit this one instead.", {
+        code: "last_adult",
+      });
+    }
+    await tx.delete(guardians).where(eq(guardians.id, guardianId));
+  });
+  return detail(householdId);
+}
+
+/** Correct a child's name or birth date (or age). */
+export async function updateChild(householdId: string, childId: string, body: unknown) {
+  const child = parse(childInput, body);
+  const updated = await db
+    .update(children)
+    .set(child)
+    .where(and(eq(children.id, childId), eq(children.householdId, householdId)))
+    .returning({ id: children.id });
+  if (!updated.length) throw new HttpError(404, "That child isn't in this family");
+  return detail(householdId);
+}
+
+/**
+ * Remove a child added by mistake. A child who has received books can't be removed: their books
+ * count in the reports by age, and removing them would change past numbers. Edit them instead.
+ */
+export async function removeChild(householdId: string, childId: string) {
+  await db.transaction(async (tx) => {
+    // Locking the child also makes a giveaway for them at the same moment wait for this check.
+    const [kid] = await tx
+      .select({ id: children.id, firstName: children.firstName })
+      .from(children)
+      .where(and(eq(children.id, childId), eq(children.householdId, householdId)))
+      .for("update");
+    if (!kid) throw new HttpError(404, "That child isn't in this family");
+    const [given] = await tx.select({ id: distributionItems.id }).from(distributionItems).where(eq(distributionItems.childId, childId)).limit(1);
+    if (given) {
+      throw new HttpError(
+        409,
+        `${kid.firstName} has received books, so they stay on the family's record (past reports count them). If a detail is wrong, edit it instead.`,
+        { code: "child_has_books" },
+      );
+    }
+    await tx.delete(children).where(eq(children.id, childId));
+  });
   return detail(householdId);
 }
