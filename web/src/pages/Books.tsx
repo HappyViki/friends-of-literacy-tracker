@@ -138,6 +138,7 @@ function BookDetails({ scan }: { scan: BookScan }) {
             No copies anywhere. <a href="#/books/receive">Add some.</a>
           </p>
         ) : (
+          <div className="table-scroll">
           <table className="table">
             <thead>
               <tr>
@@ -158,6 +159,7 @@ function BookDetails({ scan }: { scan: BookScan }) {
               ))}
             </tbody>
           </table>
+          </div>
         )}
       </section>
       <section className="card">

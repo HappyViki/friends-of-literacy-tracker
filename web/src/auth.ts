@@ -87,7 +87,7 @@ export async function api<T>(path: string, init: RequestInit & { json?: unknown 
   const json = await res.json().catch(() => ({}));
   if (!res.ok) {
     const code = json.code ?? json.details?.code;
-    throw new ApiError(json.error ?? `Something went wrong (HTTP ${res.status})`, res.status, code, json.details);
+    throw new ApiError(json.error ?? "Something went wrong. Try again; if it keeps happening, tell your admin.", res.status, code, json.details);
   }
   return json as T;
 }
@@ -104,7 +104,7 @@ export async function downloadFile(path: string, fallbackName: string): Promise<
   }
   if (!res.ok) {
     const json = await res.json().catch(() => ({}));
-    throw new ApiError(json.error ?? `Download failed (HTTP ${res.status})`, res.status, json.code);
+    throw new ApiError(json.error ?? "The download didn't work. Try again; if it keeps happening, tell your admin.", res.status, json.code);
   }
   const name = /filename="([^"]+)"/.exec(res.headers.get("Content-Disposition") ?? "")?.[1] ?? fallbackName;
   const blob = await res.blob();

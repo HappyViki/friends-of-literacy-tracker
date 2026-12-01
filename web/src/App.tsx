@@ -3,7 +3,7 @@ import { useCallback, useEffect, useState } from "react";
 import { api, ApiError, authClient, clearJwt } from "./auth";
 import { Ctx, saveLocationId, savedLocationId, useApp, type AppCtx } from "./context";
 import type { Language, Location, Me } from "./types";
-import { ErrorBox, Loading, go, toApiError, useRoute } from "./ui";
+import { ErrorBox, LOCATION_TYPE_LABEL, Loading, go, toApiError, useRoute } from "./ui";
 import { NotStaff, SignIn, VerifyEmail, type SessionUser } from "./pages/Auth";
 import { FrontDesk } from "./pages/FrontDesk";
 import { Intake } from "./pages/Intake";
@@ -177,7 +177,7 @@ function LocationPicker({
                 </span>
                 <span className="loc-name">{l.name}</span>
                 <span className="loc-meta">
-                  {l.code} · {l.type}
+                  {l.code} · {LOCATION_TYPE_LABEL[l.type] ?? l.type}
                   {l.address ? ` · ${l.address}` : ""}
                 </span>
               </button>

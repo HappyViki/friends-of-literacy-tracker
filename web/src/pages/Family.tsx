@@ -6,6 +6,7 @@ import { LibraryCard } from "../LibraryCard";
 import type { Child, Family, Guardian, Survey } from "../types";
 import { AGE_RANGES } from "./Intake";
 import {
+  CARD_STATUS_LABEL,
   ConfirmAction,
   ErrorBox,
   Loading,
@@ -183,6 +184,7 @@ export function FamilyPage({ householdId }: { householdId: string }) {
 
       <section className="card">
         <h2>🪪 Library cards</h2>
+        <div className="table-scroll">
         <table className="table">
           <thead>
             <tr>
@@ -196,7 +198,7 @@ export function FamilyPage({ householdId }: { householdId: string }) {
               <tr key={c.number}>
                 <td className="mono">{c.number}</td>
                 <td>
-                  <span className={`status ${c.status}`}>{c.status}</span>
+                  <span className={`status ${c.status}`}>{CARD_STATUS_LABEL[c.status] ?? c.status}</span>
                 </td>
                 <td>
                   {fmtDate(c.issuedAt)} at {c.issuedAtLocation}
@@ -205,6 +207,7 @@ export function FamilyPage({ householdId }: { householdId: string }) {
             ))}
           </tbody>
         </table>
+        </div>
         <ReplaceCard householdId={f.householdId} onDone={fam.set} />
       </section>
     </div>

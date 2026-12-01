@@ -22,7 +22,7 @@ const authError = (error: { message?: string; code?: string; status?: number } |
   if (!error) return null;
   if (error.status === 403 || /not allowed|forbidden|admin/i.test(error.message ?? ""))
     return new Error("Your sign-in account can't manage accounts yet. Reload the page and try again.");
-  return new Error(error.message || "Neon Auth refused the request.");
+  return new Error(error.message || "The sign-in service said no. Try again in a minute.");
 };
 
 type Handoff = { email: string; password: string; name: string };

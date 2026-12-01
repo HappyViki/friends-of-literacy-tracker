@@ -129,7 +129,7 @@ app.onError((err, c) => {
     return c.json({ error: err.message, ...(err.details ? { details: err.details } : {}) }, err.status);
   }
   console.error("[api]", err);
-  return c.json({ error: "Something went wrong" }, 500);
+  return c.json({ error: "Something went wrong on our side. Try again; if it keeps happening, tell your admin." }, 500);
 });
 
 export default app;

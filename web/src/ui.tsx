@@ -318,6 +318,10 @@ export function familyName(f: { guardians: { firstName: string; lastName: string
   return g ? (g.lastName ? `${g.firstName} ${g.lastName}` : g.firstName) : "Family";
 }
 
+/** Words staff see for stored codes. */
+export const LOCATION_TYPE_LABEL: Record<string, string> = { branch: "Library branch", school: "School", event: "Event / pop-up", other: "Other" };
+export const CARD_STATUS_LABEL: Record<string, string> = { active: "In use", lost: "Lost", replaced: "Replaced", inactive: "No longer used" };
+
 export const plural = (n: number, one: string, many = `${one}s`) => `${n.toLocaleString()} ${n === 1 ? one : many}`;
 
 // ---------------------------------------------------------------- paging

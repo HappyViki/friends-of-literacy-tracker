@@ -3,7 +3,7 @@ import { useState, type FormEvent } from "react";
 import { api } from "../auth";
 import { useApp } from "../context";
 import type { Location, StaffMember, Survey } from "../types";
-import { ErrorBox, Loading, Notice, PagerBar, fmtDate, toApiError, useAsync, usePager } from "../ui";
+import { ErrorBox, Loading, Notice, PagerBar, fmtDate, toApiError, useAsync, usePager, LOCATION_TYPE_LABEL } from "../ui";
 import { SurveyCoverage } from "./SurveyCoverage";
 import { ExportContacts } from "./ExportContacts";
 import { DataExport } from "./DataExport";
@@ -111,7 +111,7 @@ function Locations() {
               <tr key={l.id} className={l.active ? "" : "inactive"}>
                 <td className="mono">{l.code}</td>
                 <td>{l.name}</td>
-                <td>{l.type}</td>
+                <td>{LOCATION_TYPE_LABEL[l.type] ?? l.type}</td>
                 <td>{[l.address, l.zipCode].filter(Boolean).join(", ") || <span className="muted">—</span>}</td>
                 <td>
                   <button className="link" onClick={() => toggle(l)} title={l.active ? "Deactivate" : "Reactivate"}>
