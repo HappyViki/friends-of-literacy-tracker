@@ -3,5 +3,10 @@
   "framework": null,
   "buildCommand": "npm run build",
   "outputDirectory": "dist/web",
-  "rewrites": [{ "source": "/neon-auth/:path*", "destination": "/api/neon-auth?path=:path*" }]
+  "rewrites": [{ "source": "/neon-auth/:path*", "destination": "/api/neon-auth?path=:path*" }],
+  "headers": [
+    { "source": "/", "headers": [{ "key": "Cache-Control", "value": "no-cache, must-revalidate" }] },
+    { "source": "/index.html", "headers": [{ "key": "Cache-Control", "value": "no-cache, must-revalidate" }] },
+    { "source": "/assets/(.*)", "headers": [{ "key": "Cache-Control", "value": "public, max-age=31536000, immutable" }] }
+  ]
 }
